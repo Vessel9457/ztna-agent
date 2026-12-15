@@ -91,10 +91,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Fetch source from Forgejo
+        # Cloudflare in front of git.delnegend.com intermittently answers 403 to
+        # some GitHub runner addresses; a longer backoff (about 3 minutes in
+        # total) rides out blocks that expire. Remove once the edge rule is fixed.
         uses: Delnegend/actions/twin-checkout@main  # nosemgrep
         with:
           token: ${{ secrets.FORGEJO }}
           ref: ${{ needs.prepare.outputs.target_ref }}
+          retries: "12"
 
       # Deliberately embedded for compatibility with existing servers.
       - name: Provide client identity for build
@@ -174,10 +178,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Fetch source from Forgejo
+        # Cloudflare in front of git.delnegend.com intermittently answers 403 to
+        # some GitHub runner addresses; a longer backoff (about 3 minutes in
+        # total) rides out blocks that expire. Remove once the edge rule is fixed.
         uses: Delnegend/actions/twin-checkout@main  # nosemgrep
         with:
           token: ${{ secrets.FORGEJO }}
           ref: ${{ needs.prepare.outputs.target_ref }}
+          retries: "12"
 
       # Deliberately embedded for compatibility with existing servers.
       - name: Provide client identity for build
