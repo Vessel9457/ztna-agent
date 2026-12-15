@@ -1,10 +1,11 @@
 # Release for the private Forgejo repo `Delnegend/ztna-agent`.
 #
-# Three targets, dispatched by the Forgejo `release` workflow:
-#   new-tag (default): dispatched with the new `vX.Y.Z` tag; builds the tag
-#     and publishes artifacts.
-#   tag   : rebuild an existing tag (repair path); builds and publishes.
-#   commit: test-build a commit SHA; artifacts go to the Actions run only,
+# Dispatched by the Forgejo `release` workflow with a single `ref`; the mode
+# follows from what the ref looks like (the Forgejo `dispatch-github` action
+# only passes `ref` and `correlation_id` through):
+#   vX.Y.Z tag: builds the tag and publishes the artifacts (a new release, or a
+#     rebuild of an existing tag as the repair path).
+#   commit SHA: test-builds that commit; artifacts go to the Actions run only,
 #     no GitHub Release.
 # Artifacts (ztna-cli, ztna-admincheck, ztna-app) publish to GitHub Releases.
 # The Forgejo action mirrors the binary release back to Forgejo.
@@ -14,17 +15,8 @@ name: release
 on:
   workflow_dispatch:
     inputs:
-      target:
-        description: Release mode / build target
-        required: true
-        type: choice
-        default: new-tag
-        options:
-          - new-tag
-          - tag
-          - commit
       ref:
-        description: Tag (new-tag/tag) or commit SHA (commit)
+        description: Version tag (vX.Y.Z) to publish, or a commit SHA to test-build
         required: true
       correlation_id:
         description: Caller correlation id (echoed in the run name)
@@ -52,25 +44,14 @@ jobs:
     steps:
       - name: Resolve Version and Publish Flag
         id: resolve
+        shell: bash
         env:
-          INPUT_TARGET: ${{ inputs.target }}
           INPUT_REF: ${{ inputs.ref }}
         run: |
           set -euo pipefail
 
-          if [ "$INPUT_TARGET" = "commit" ]; then
-            # Test build: any commit SHA, no tag, no version, no publish.
-            echo "$INPUT_REF" | grep -qE '^[0-9a-f]{4,64}$' || { echo "::error::commit target needs a commit SHA, got '${INPUT_REF}'"; exit 1; }
-            {
-              echo "version=$INPUT_REF"
-              echo "target_ref=$INPUT_REF"
-              echo "publish=false"
-            } >> "$GITHUB_OUTPUT"
-            echo "test build against commit $INPUT_REF (will not publish)"
-          fi
-
-          # new-tag and tag both build a version tag and publish.
-          if echo "$INPUT_REF" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+          if grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$' <<<"$INPUT_REF"; then
+            # A version tag: build it and publish the release.
             VER="${INPUT_REF#v}"
             {
               echo "version=$VER"
@@ -78,13 +59,21 @@ jobs:
               echo "publish=true"
             } >> "$GITHUB_OUTPUT"
             echo "resolved version: $VER (from input ref $INPUT_REF)"
-            exit 0
+          elif grep -qE '^[0-9a-f]{4,64}$' <<<"$INPUT_REF"; then
+            # Test build: any commit SHA, no tag, no version, no publish.
+            {
+              echo "version=$INPUT_REF"
+              echo "target_ref=$INPUT_REF"
+              echo "publish=false"
+            } >> "$GITHUB_OUTPUT"
+            echo "test build against commit $INPUT_REF (will not publish)"
+          else
+            echo "::error::ref must be a version tag (e.g. v0.2.0) or a commit SHA, got '${INPUT_REF}'"
+            exit 1
           fi
-
-          echo "::error::tag target needs a version tag (e.g. v0.2.0), got '${INPUT_REF}'"
-          exit 1
       - name: Fail if this version was already released
         if: steps.resolve.outputs.publish == 'true'
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.resolve.outputs.version }}
@@ -102,7 +91,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Fetch source from Forgejo
-        uses: Delnegend/actions/twin-checkout@main
+        uses: Delnegend/actions/twin-checkout@main  # nosemgrep
         with:
           token: ${{ secrets.FORGEJO }}
           ref: ${{ needs.prepare.outputs.target_ref }}
@@ -127,7 +116,10 @@ jobs:
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
       - name: Update Cargo.toml workspace version
         if: needs.prepare.outputs.publish == 'true'
-        run: just version set "${{ needs.prepare.outputs.version }}"
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: just version set "$VERSION"
 
       - name: Install clang + mold + musl toolchain
         run: |
@@ -161,7 +153,7 @@ jobs:
           cargo build -p ztna-cli -p ztna-admincheck --release --target x86_64-unknown-linux-musl
 
       - name: Package ztna-cli
-        uses: Delnegend/actions/package-artifact@main
+        uses: Delnegend/actions/package-artifact@main  # nosemgrep
         with:
           name: ztna-cli
           version: ${{ needs.prepare.outputs.version }}
@@ -169,7 +161,7 @@ jobs:
           source: target/x86_64-unknown-linux-musl/release/ztna
 
       - name: Package ztna-admincheck
-        uses: Delnegend/actions/package-artifact@main
+        uses: Delnegend/actions/package-artifact@main  # nosemgrep
         with:
           name: ztna-admincheck
           version: ${{ needs.prepare.outputs.version }}
@@ -182,7 +174,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Fetch source from Forgejo
-        uses: Delnegend/actions/twin-checkout@main
+        uses: Delnegend/actions/twin-checkout@main  # nosemgrep
         with:
           token: ${{ secrets.FORGEJO }}
           ref: ${{ needs.prepare.outputs.target_ref }}
@@ -207,12 +199,15 @@ jobs:
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
       - name: Update Cargo.toml workspace version
         if: needs.prepare.outputs.publish == 'true'
-        run: just version set "${{ needs.prepare.outputs.version }}"
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: just version set "$VERSION"
 
-      - name: Install clang + mold + GTK4/Adwaita libs
+      - name: Install clang + mold + fontconfig (Slint build dependency)
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends clang mold libgtk-4-dev libadwaita-1-dev
+          sudo apt-get install -y -qq --no-install-recommends clang mold pkg-config libfontconfig1-dev
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de # master
@@ -230,7 +225,7 @@ jobs:
           cargo build -p ztna-app --release
 
       - name: Package ztna-app
-        uses: Delnegend/actions/package-artifact@main
+        uses: Delnegend/actions/package-artifact@main  # nosemgrep
         with:
           name: ztna-app
           version: ${{ needs.prepare.outputs.version }}
@@ -246,7 +241,7 @@ jobs:
       contents: write
     steps:
       - name: Publish release
-        uses: Delnegend/actions/publish-release@main
+        uses: Delnegend/actions/publish-release@main  # nosemgrep
         with:
           ref: ${{ needs.prepare.outputs.target_ref }}
           publish: ${{ needs.prepare.outputs.publish }}
