@@ -68,10 +68,10 @@ jobs:
           path: /var/cache/apt/archives
           key: apt-${{ runner.os }}-${{ hashFiles('.github/workflows/ci.yml') }}
 
-      - name: Install clang + mold + fontconfig (Slint build dependency)
+      - name: Install clang + mold + GPUI Linux build dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends clang mold pkg-config libfontconfig1-dev
+          sudo apt-get install -y -qq --no-install-recommends clang mold pkg-config libfontconfig1-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libvulkan1
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de # master
