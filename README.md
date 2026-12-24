@@ -13,8 +13,6 @@ pushed to this repo when a workflow is dispatched.
 | `deps` | `workflow_dispatch` from Forgejo | Runs `cargo update` behind the 7-day quarantine and hands the `Cargo.lock` patch back as an artifact |
 | `cleanup` | Daily schedule | Deletes old workflow runs (retains 7 days, min 5 runs) |
 
-Assumption: this repo only ever builds `main` (single-branch flow). `ci`'s
-concurrency group is `<workflow>-<ref>`, and every dispatch runs on `main`, so
-a newer `ci` run cancels one still in progress. If multi-branch builds are
-ever added, the group must include the dispatched ref or runs will wrongly
-cancel each other.
+`ci` runs never cancel each other. Every dispatch runs on this repo's `main`
+whatever Forgejo commit it checks, so a shared concurrency group would let a
+push cancel the CI gate of a `release` or `deps` run.

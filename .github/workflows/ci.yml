@@ -23,13 +23,9 @@ on:
 
 run-name: "ci ${{ inputs.correlation_id || github.sha }}"
 
-# Queued CI runs are redundant: the newer run checks a superset of the
-# older's commits. Cancel the stale run instead of burning two runners on
-# back-to-back pushes. (Releases serialize separately in `release.yml` and
-# must never cancel.)
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+# No `concurrency` on purpose. Every dispatch runs on this repo's `main`, so a
+# group keyed on `github.ref` is one slot shared by pushes, pull requests, and
+# the CI gates of `release` and `deps`: a push would cancel a gate midway.
 
 permissions:
   contents: read
