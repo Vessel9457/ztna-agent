@@ -37,6 +37,8 @@ jobs:
         uses: Delnegend/actions/twin-checkout@main  # nosemgrep
         with:
           token: ${{ secrets.FORGEJO }}
+          ts_oauth_client_id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          ts_oauth_secret: ${{ secrets.TS_OAUTH_SECRET }}
           ref: ${{ inputs.ref || 'main' }}
 
       - name: Setup Rust
