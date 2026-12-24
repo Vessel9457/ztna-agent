@@ -7,7 +7,7 @@
 #     rebuild of an existing tag as the repair path).
 #   commit SHA: test-builds that commit; artifacts go to the Actions run only,
 #     no GitHub Release.
-# Artifacts (ztna-cli, ztna-admincheck, ztna-app) publish to GitHub Releases.
+# Artifacts (ztna-cli, ztna-admincheck, ztna-gui) publish to GitHub Releases.
 # The Forgejo action mirrors the binary release back to Forgejo.
 
 name: release
@@ -144,7 +144,7 @@ jobs:
         run: |
           set -euo pipefail
           # The graphical app is built separately for glibc.
-          cargo check --workspace --exclude ztna-app --target x86_64-unknown-linux-musl
+          cargo check --workspace --exclude ztna-gui --target x86_64-unknown-linux-musl
 
       - name: Build (musl, no GUI)
         env:
@@ -160,7 +160,7 @@ jobs:
           name: ztna-cli
           version: ${{ needs.prepare.outputs.version }}
           target: x86_64-unknown-linux-musl
-          source: target/x86_64-unknown-linux-musl/release/ztna
+          source: target/x86_64-unknown-linux-musl/release/ztna-cli
 
       - name: Package ztna-admincheck
         uses: Delnegend/actions/package-artifact@main  # nosemgrep
@@ -226,15 +226,15 @@ jobs:
       - name: Build GUI (glibc)
         run: |
           set -euo pipefail
-          cargo build -p ztna-app --release
+          cargo build -p ztna-gui --release
 
-      - name: Package ztna-app
+      - name: Package ztna-gui
         uses: Delnegend/actions/package-artifact@main  # nosemgrep
         with:
-          name: ztna-app
+          name: ztna-gui
           version: ${{ needs.prepare.outputs.version }}
           target: x86_64-unknown-linux-gnu
-          source: target/release/ztna-app
+          source: target/release/ztna-gui
 
   publish:
     name: Publish Consolidated Release
