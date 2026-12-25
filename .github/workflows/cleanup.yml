@@ -1,6 +1,5 @@
-# Backstop for the public run history. The Forgejo trigger deletes each run after
-# it has downloaded the artifacts, but this sweeps up anything left behind so
-# build logs/artifacts don't linger on a public repository.
+# Deletes old workflow runs so build logs and artifacts don't linger on a public
+# repository. Nothing else removes them.
 
 name: cleanup
 

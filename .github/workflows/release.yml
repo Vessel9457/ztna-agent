@@ -4,11 +4,12 @@
 # follows from what the ref looks like (the Forgejo `dispatch-github` action
 # only passes `ref` and `correlation_id` through):
 #   vX.Y.Z tag: builds the tag and publishes the artifacts (a new release, or a
-#     rebuild of an existing tag as the repair path).
+#     rebuild of an existing tag as the repair path, which replaces the files
+#     of a release that already exists).
 #   commit SHA: test-builds that commit; artifacts go to the Actions run only,
 #     no GitHub Release.
 # Artifacts (ztna-cli, ztna-admincheck, ztna-gui) publish to GitHub Releases.
-# The Forgejo action mirrors the binary release back to Forgejo.
+# Nothing is copied back to Forgejo; it only holds the tag.
 
 name: release
 
@@ -71,19 +72,6 @@ jobs:
             echo "::error::ref must be a version tag (e.g. v0.2.0) or a commit SHA, got '${INPUT_REF}'"
             exit 1
           fi
-      - name: Fail if this version was already released
-        if: steps.resolve.outputs.publish == 'true'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.resolve.outputs.version }}
-        run: |
-          set -euo pipefail
-          if gh release view "v${VERSION}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            echo "::error::release v${VERSION} already exists on ${GITHUB_REPOSITORY}; delete it first (gh release delete v${VERSION} --repo ${GITHUB_REPOSITORY} --yes), then re-run"
-            exit 1
-          fi
-          echo "no existing release v${VERSION}; proceeding"
 
   build-musl:
     name: Build musl binaries (cli + admincheck)
@@ -130,13 +118,13 @@ jobs:
           sudo ln -sf /usr/bin/musl-gcc /usr/local/bin/x86_64-linux-musl-gcc
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de # master
+        uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
         with:
           toolchain: stable
           targets: x86_64-unknown-linux-musl
 
       - name: Rust cache
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: x86_64-unknown-linux-musl
 
@@ -214,12 +202,12 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends clang mold pkg-config libfontconfig1-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libvulkan1
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de # master
+        uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
         with:
           toolchain: stable
 
       - name: Rust cache
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: x86_64-unknown-linux-gnu
 
@@ -240,7 +228,7 @@ jobs:
     name: Publish Consolidated Release
     needs: [prepare, build-musl, build-gui]
     if: needs.prepare.outputs.publish == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     permissions:
       contents: write
     steps:
