@@ -61,9 +61,10 @@ jobs:
             } >> "$GITHUB_OUTPUT"
             echo "resolved version: $VER (from input ref $INPUT_REF)"
           elif grep -qE '^[0-9a-f]{4,64}$' <<<"$INPUT_REF"; then
-            # Test build: any commit SHA, no tag, no version, no publish.
+            # Test build: any commit SHA, no tag, no publish. `package-artifact`
+            # needs a version that starts with a digit.
             {
-              echo "version=$INPUT_REF"
+              echo "version=0.0.0-test.${INPUT_REF:0:7}"
               echo "target_ref=$INPUT_REF"
               echo "publish=false"
             } >> "$GITHUB_OUTPUT"
